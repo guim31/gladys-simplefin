@@ -1,45 +1,69 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
+// Integration configuration: defaults (they mirror the `default` values of the
+// manifest `config_schema`, see test/manifest.test.js) and normalization, so
+// the rest of the code never deals with strings, blanks or `undefined`.
 //
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Two keys live outside the schema (the free internal storage of the host
+// API, never shown in the interface): `access_url`, the Access URL claimed
+// from the setup token, and `token_fingerprint`, the SHA-256 of the setup
+// token it came from, so a token is claimed once only.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+// Hours between two readings. The SimpleFIN Bridge expects 24 requests a day
+// at most, and refreshes the banks about once a day.
+export const REFRESH_INTERVALS = ['1', '2', '3', '4', '6', '12', '24'];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  setup_token: '',
+  refresh_interval: '4',
+  low_balance_threshold: '',
+  language: 'fr',
 };
 
+export const INTERNAL_KEYS = { ACCESS_URL: 'access_url', FINGERPRINT: 'token_fingerprint' };
+
+const pick = (value, allowed, fallback) =>
+  allowed.includes(String(value)) ? Number(value) : Number(fallback);
+
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * A threshold typed by the user: "100", "-50", "1 000,50", "1,000.50".
+ * `null` when empty or not a number.
+ */
+export function parseThreshold(text) {
+  let value = String(text ?? '').replace(/[\s\u00a0\u202f'$€£]/g, '');
+  if (value === '') {
+    return null;
+  }
+  const comma = value.lastIndexOf(',');
+  const dot = value.lastIndexOf('.');
+  if (comma > dot) {
+    // 1.000,50 or 100,5: the comma is the decimal mark.
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else {
+    value = value.replace(/,/g, '');
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(value)) {
+    return null;
+  }
+  return Number(value);
+}
+
+/**
+ * @param {Record<string, unknown>} raw the configuration returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const typedThreshold = String(source.low_balance_threshold ?? '').trim();
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    setupToken: String(source.setup_token ?? '').trim(),
+    accessUrl: String(source[INTERNAL_KEYS.ACCESS_URL] ?? '').trim(),
+    fingerprint: String(source[INTERNAL_KEYS.FINGERPRINT] ?? ''),
+    refreshHours: pick(source.refresh_interval, REFRESH_INTERVALS, DEFAULT_CONFIG.refresh_interval),
+    threshold: parseThreshold(typedThreshold),
+    // A threshold typed but not understood, told apart from no threshold.
+    invalidThreshold: typedThreshold !== '' && parseThreshold(typedThreshold) === null,
+    language: LANGUAGES.includes(source.language) ? source.language : DEFAULT_CONFIG.language,
   };
 }

@@ -1,0 +1,71 @@
+{
+  "errlist": [
+    {
+      "code": "con.auth",
+      "msg": "Authentication failed for Example Credit Union. Sign in again on the SimpleFIN Bridge.",
+      "conn_id": "CON-EXAMPLE-CU"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "ACT-0001",
+      "name": "Everyday Checking",
+      "conn_id": "CON-EXAMPLE-BANK",
+      "currency": "USD",
+      "balance": "1520.35",
+      "available-balance": "1320.35",
+      "balance-date": 1796342400,
+      "transactions": [],
+      "holdings": []
+    },
+    {
+      "id": "ACT-0002",
+      "name": "Rewards Card",
+      "conn_id": "CON-EXAMPLE-BANK",
+      "currency": "USD",
+      "balance": "-842.10",
+      "balance-date": 1796342400,
+      "transactions": [],
+      "holdings": []
+    },
+    {
+      "id": "ACT-0003",
+      "name": "Toronto Savings",
+      "conn_id": "CON-EXAMPLE-CU",
+      "currency": "CAD",
+      "balance": "3200.00",
+      "available-balance": "3200.00",
+      "balance-date": 1796256000,
+      "transactions": [],
+      "holdings": []
+    },
+    {
+      "id": "ACT-0004",
+      "name": "Flyer Miles",
+      "conn_id": "CON-EXAMPLE-CU",
+      "currency": "https://www.example.com/flight-miles",
+      "balance": "12000",
+      "balance-date": 1796256000,
+      "transactions": [],
+      "holdings": []
+    }
+  ],
+  "connections": [
+    {
+      "conn_id": "CON-EXAMPLE-BANK",
+      "name": "Example Bank",
+      "org_id": "example.bank",
+      "org_name": "Example Bank",
+      "org_url": "https://bank.example.com",
+      "sfin_url": "https://bridge.example.com/simplefin"
+    },
+    {
+      "conn_id": "CON-EXAMPLE-CU",
+      "name": "Example Credit Union",
+      "org_id": "example.cu",
+      "org_name": "Example Credit Union",
+      "org_url": "https://cu.example.com",
+      "sfin_url": "https://bridge.example.com/simplefin"
+    }
+  ]
+}

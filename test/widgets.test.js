@@ -1,77 +1,97 @@
+// -----------------------------------------------------------------------------
+// The `balances` widget: what it shows before a reading, without account,
+// with accounts (names given in Gladys, low badge, totals per currency), its
+// settings, and the content budget of the core (validateWidgetContent).
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { CONFIG, createAll, createApi, createWorld, fixture } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+async function world(t, options = {}) {
+  const w = await createWorld(options);
+  t.after(() => w.app.stop());
+  return w;
+}
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+async function content(w, options = {}) {
+  const ack = await w.fake.widgetGet('balances', options);
+  assert.equal(ack.success, true);
+  const value = ack.data.content;
+  assert.doesNotThrow(() => validateWidgetContent(value));
+  return value;
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
+const types = (value) => value.components.map((component) => component.type);
+
+test('not configured, then no account added', async (t) => {
+  const none = await world(t, { config: {} });
+  const empty = await content(none, { language: 'fr' });
+  assert.deepEqual(empty.components, [
+    { type: 'text', variant: 'heading', text: "Configurez l'intégration" },
+  ]);
+  const w = await world(t);
+  const added = await content(w, { language: 'de' });
+  assert.equal(added.components[0].text, 'Füge deine Konten hinzu');
 });
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+test('the accounts, the low badge, the totals per currency and the caption', async (t) => {
+  const w = await world(t, {
+    api: createApi(fixture('simplefin/accounts-mixed.json')),
+    config: { ...CONFIG, low_balance_threshold: '1500' },
+  });
+  const [checking] = await createAll(w);
+  await w.fake.deviceUpdated({ ...checking, name: 'Main account' });
+  const value = await content(w, { language: 'en' });
+  assert.deepEqual(types(value), ['card-list', 'status', 'text']);
+  const [list, status, caption] = value.components;
+  assert.deepEqual(list.items[0], {
+    title: 'Main account',
+    subtitle: '$1,520.35 · $1,320.35 available',
+    badge: { text: 'Low', color: 'danger' },
+  });
+  assert.equal(list.items[1].subtitle, '-$842.10');
+  assert.equal(list.items[2].badge, undefined);
+  assert.deepEqual(
+    status.items.map((item) => [item.label, item.value]),
+    [
+      ['Total USD', '$678.25'],
+      ['Total CAD', 'CA$3,200.00'],
+      ['Total flight-miles', '12,000 flight-miles'],
+    ],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+  assert.match(caption.text, /^SimpleFIN · Read .* · 1 message\(s\) from SimpleFIN$/);
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
+test('the settings hide the available balance and the totals', async (t) => {
+  const w = await world(t, { api: createApi(fixture('simplefin/accounts-mixed.json')) });
+  await createAll(w);
+  const value = await content(w, {
+    language: 'en',
+    settings: { show_available: false, show_totals: false },
+  });
+  assert.deepEqual(types(value), ['card-list', 'text']);
+  assert.equal(value.components[0].items[0].subtitle, '$1,520.35');
 });
 
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
-  );
+test('SimpleFIN down after a reading: the last balances, and the problem in the caption', async (t) => {
+  const w = await world(t);
+  await createAll(w);
+  w.api.down = 'network';
+  w.clock.advance(4 * 60 * 60 * 1000);
+  await w.monitor.runCycle();
+  const value = await content(w, { language: 'es' });
+  assert.equal(value.components[0].items.length, 3);
+  assert.match(value.components.at(-1).text, /SimpleFIN no responde$/);
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('a device added or renamed asks the widget to refresh', async (t) => {
+  const w = await world(t);
+  const before = w.fake.widgetRefreshes.length;
+  w.clock.advance(60 * 1000);
+  const [device] = await createAll(w, (d) => d.name === 'SimpleFIN Savings');
+  w.clock.advance(60 * 1000);
+  await w.fake.deviceUpdated({ ...device, name: 'Savings' });
+  assert.ok(w.fake.widgetRefreshes.length >= before + 2);
 });
