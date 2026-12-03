@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
 
 - The balances of your bank accounts through SimpleFIN Bridge: one device per account with the balance, the
@@ -20,3 +22,6 @@ the notes of the version's GitHub Release.
 - Scene triggers "balance below the threshold" and "bank connection error", and the scene action "read the
   balances".
 - English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-simplefin/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-simplefin/releases/tag/v1.0.0
