@@ -30,6 +30,12 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration holds: the SimpleFIN Access URL (it carries the credentials of the access) is kept by
+Gladys in the internal configuration of the integration, never shown in the interface nor written in the logs;
+the setup token is spent once claimed. Under `/data`, only the times of the requests of the last 24 hours and
+the state of the scene triggers (hashed account ids, no amount, no name). Network: HTTPS only, to the
+SimpleFIN server named in the token, with verified certificates; nothing is listened to.
+
 Out of scope: Gladys Assistant itself (see its
-[security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+[security policy](https://github.com/GladysAssistant/Gladys/security/policy)), and SimpleFIN Bridge and the
+banks it connects to.

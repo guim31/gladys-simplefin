@@ -16,8 +16,8 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/monitor.test.js          # one file
+node --test --test-name-pattern "quota"   # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -32,15 +32,20 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        registers every SDK handler on a GladysIntegration (or the fake)
+src/monitor.js                    claim, daily quota, refresh cycle → devices, states, scene triggers
+src/simplefin.js                  SimpleFIN protocol: setup token, claim, /accounts, parsing, sanitizing
+src/http.js                       the one network call (node:https, HTTPS only, verified certificates)
+src/devices.js                    one device per account (balance, available, currency, balance date)
+src/actions.js                    scene action read_balances; config action check_now (ActionFailure)
+src/widgets.js                    dashboard widget `balances` (card-list + status + caption)
+src/texts.js                      texts of the container in en/fr/de/es, amount and date formats
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/store.js                      /data/simplefin.json: request times, trigger states (atomic)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (en and fr mandatory)
+test/                             node --test, against the SDK's fake Gladys and a fake Bridge
+test/fixtures/simplefin/          Account Sets: the public demo of the Bridge, and a fictitious mix
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -58,7 +63,7 @@ test/                             node --test, against the SDK's fake Gladys (in
   one, `0`/`0` for a feature without a range (text, image...). A missing one
   can pass the publication on a core that does not check it, then fail when
   the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
+  SDK's fake Gladys refuses it on publication, and `test/gladys-rules.test.js`
   checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.
@@ -78,8 +83,9 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** exists in English, French, German and Spanish: action
+  messages, manifest texts, feature names, widget texts and
+  `docs/{en,fr,de,es}.md`, kept in sync (`test/i18n.test.js`).
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +265,27 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## SimpleFIN (cette intégration)
+
+- **Protocole** (https://www.simplefin.org/protocol.html) : le jeton de configuration est le base64 d'une URL de
+  réclamation ; `POST` vide dessus → l'Access URL en `text/plain` (`https://user:pass@hôte/simplefin`). **Un jeton ne
+  se réclame qu'une fois** : la deuxième fois, **403** « Forbidden (was it already claimed?) ». Le protocole exige
+  d'avertir alors que le jeton est peut-être compromis, HTTPS seul, certificats vérifiés, messages de `/accounts`
+  affichés à l'utilisateur et nettoyés (`sanitize`).
+- **Lecture** : `GET <access>/accounts?version=2&balances-only=1`, identifiants en en-tête Basic (jamais dans l'URL
+  journalisable). `version=2` donne `errlist` (`{ code, msg, conn_id?, account_id? }`, préfixes `gen.`, `con.`, `act.`)
+  et `connections` ; sans, `errors` (chaînes) et `org`. 402 = abonnement à payer, 403 = accès désactivé : on ne
+  réessaie plus avant un changement de configuration. Montants en **chaînes** ; `available-balance` absent quand il
+  vaut le solde ; `balance-date` en secondes Unix ; devise ISO ou **URL** (devise maison).
+- **Identifiant d'account** unique **par connexion** seulement (la démo : `"Demo Savings"`, avec espace) : l'id de
+  plateforme est un SHA-256 tronqué de `conn_id` + `id`, stable et sans numéro de compte.
+- **Quota** : 24 requêtes/jour attendues, au-delà avertissements puis accès désactivé. Budget glissant de 24 h tenu
+  sous `/data` (survit aux redémarrages), commun au minuteur, au bouton de test (10 min d'écart minimum) et au scan ;
+  l'action de scène et le widget ne demandent jamais rien.
+- **Stockage de l'Access URL** : clés hors schéma de `setConfig` (`access_url`, `token_fingerprint`), « stockage
+  interne libre » de l'API hôte, jamais affiché. `gladys.config` n'est pas rafraîchi par `setConfig` : le moniteur
+  garde ses propres copies, sinon un `onConfigUpdated` sans ces clés relancerait la réclamation (403).
+- **Démo publique** : https://beta-bridge.simplefin.org/info/developers donne un jeton de démo à chaque chargement
+  (3 comptes USD, `conn_id` `CON-SIMPLEFIN-DEMO`, `balance-date` dans le futur). Réponse enregistrée le 03/12/2026
+  dans `test/fixtures/simplefin/accounts-demo.json`.
