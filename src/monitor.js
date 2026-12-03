@@ -367,7 +367,8 @@ export class Monitor {
 
   async cycle() {
     await this.saveAccess();
-    if (!this.accessUrl && this.config?.setupToken && !USER_PROBLEMS.includes(this.problem)) {
+    const claimFailed = !this.accessUrl && !USER_PROBLEMS.includes(this.problem);
+    if (this.config?.setupToken && (claimFailed || this.claimProblem === 'unreachable')) {
       // The claim failed for a passing reason (network, 5xx): try it again.
       await this.configure(this.config);
       if (!this.accessUrl) {

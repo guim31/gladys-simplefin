@@ -342,3 +342,27 @@ test('a refused new token keeps the access in place reading, and says so', async
   await cycle(w);
   assert.equal(w.api.reads(), reads + 1, 'the old access still reads');
 });
+
+test('a new token whose claim failed for a passing reason is tried again', async (t) => {
+  const w = await world(t);
+  const other = 'https://bridge.example.com/simplefin/claim/LATER';
+  const token = Buffer.from(other).toString('base64');
+  let up = false;
+  const original = w.api.request;
+  w.api.request = async (url, options) => {
+    if (url !== other) {
+      return original(url, options);
+    }
+    if (!up) {
+      throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    }
+    return { status: 200, headers: {}, body: 'https://u3:s3@bridge.example.com/simplefin' };
+  };
+  w.monitor.request = w.api.request;
+  await w.fake.configUpdated({ setup_token: token });
+  assert.equal(w.fake.connectionStatus.connected, false);
+  up = true;
+  await cycle(w);
+  assert.equal(w.fake.config.access_url, 'https://u3:s3@bridge.example.com/simplefin');
+  assert.equal(w.monitor.claimProblem, null);
+});
