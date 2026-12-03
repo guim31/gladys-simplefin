@@ -119,6 +119,7 @@ account shares one currency, otherwise 0) and its currency.
 - Read only, balances only: no transactions, no holdings.
 - Custom currencies (miles, points) are shown by the end of their address, without conversion; totals are
   per currency.
+- The widget lists 8 accounts at most (the totals count them all).
 - The balances are as fresh as the Bridge: usually once a day.
 - Tested against the public demo of SimpleFIN Bridge, not with a real bank account: feedback welcome.
 - Not affiliated with SimpleFIN.

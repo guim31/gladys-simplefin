@@ -302,3 +302,43 @@ test('a new setup token is claimed, the old one forgotten', async (t) => {
   assert.equal(w.fake.config.access_url, 'https://u2:s2@bridge.example.com/simplefin');
   assert.equal(w.fake.config.token_fingerprint, tokenFingerprint(token));
 });
+
+test('a claim that failed for a passing reason is tried again at the next cycle', async (t) => {
+  const api = createApi();
+  api.down = 'network';
+  const w = await world(t, { api });
+  assert.match(w.fake.connectionStatus.message.en, /does not answer/);
+  api.down = false;
+  await cycle(w, 1);
+  assert.equal(w.fake.config.access_url, ACCESS_URL);
+  assert.deepEqual(w.fake.connectionStatus, { connected: true });
+});
+
+test('two saves in a row claim the token once', async (t) => {
+  const w = await world(t, { config: {} });
+  await Promise.all([
+    w.fake.configUpdated({ setup_token: SETUP_TOKEN }),
+    w.fake.configUpdated({ setup_token: SETUP_TOKEN, language: 'en' }),
+  ]);
+  assert.equal(w.api.claims(), 1);
+  assert.equal(w.fake.config.access_url, ACCESS_URL);
+  assert.equal(w.fake.connectionStatus.connected, true);
+});
+
+test('a refused new token keeps the access in place reading, and says so', async (t) => {
+  const w = await world(t);
+  const refused = Buffer.from('https://bridge.example.com/simplefin/claim/USED').toString('base64');
+  const original = w.api.request;
+  w.api.request = async (url, options) =>
+    url.endsWith('/claim/USED')
+      ? { status: 403, headers: {}, body: 'Forbidden' }
+      : original(url, options);
+  w.monitor.request = w.api.request;
+  await w.fake.configUpdated({ setup_token: refused });
+  assert.match(w.fake.connectionStatus.message.en, /refused the setup token/);
+  // The form came back without the internal keys: the access is stored again.
+  assert.equal(w.fake.config.access_url, ACCESS_URL);
+  const reads = w.api.reads();
+  await cycle(w);
+  assert.equal(w.api.reads(), reads + 1, 'the old access still reads');
+});

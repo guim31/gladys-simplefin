@@ -129,6 +129,7 @@ d'après la dernière lecture : elle ne consomme jamais de requête du quota. So
 - Lecture seule, soldes seulement : ni opérations, ni positions.
 - Les devises maison (miles, points) sont affichées par la fin de leur adresse, sans conversion ; les totaux
   sont par devise.
+- Le widget liste 8 comptes au plus (les totaux les comptent tous).
 - Les soldes sont aussi frais que le Bridge : en général une fois par jour.
 - Testée contre la démo publique de SimpleFIN Bridge, pas avec un vrai compte bancaire : vos retours sont
   bienvenus.

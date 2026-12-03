@@ -105,7 +105,12 @@ export function parseAccessUrl(accessUrl) {
   if (!url || !url.username || !url.password) {
     throw new BadTokenError();
   }
-  const credentials = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+  let credentials;
+  try {
+    credentials = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
+  } catch {
+    throw new BadTokenError();
+  }
   return {
     base: `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`,
     authorization: `Basic ${Buffer.from(credentials).toString('base64')}`,

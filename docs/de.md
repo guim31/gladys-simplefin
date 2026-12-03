@@ -127,6 +127,7 @@ Summe (wenn alle Konten dieselbe Währung haben, sonst 0) und ihre Währung.
 - Nur lesend, nur Kontostände: keine Umsätze, keine Depotpositionen.
 - Eigene Währungen (Meilen, Punkte) werden mit dem Ende ihrer Adresse angezeigt, ohne Umrechnung; die Summen
   gelten pro Währung.
+- Das Widget zeigt höchstens 8 Konten (die Summen zählen alle).
 - Die Kontostände sind so aktuell wie die Bridge: meist einmal am Tag.
 - Getestet mit der öffentlichen Demo von SimpleFIN Bridge, nicht mit einem echten Bankkonto: Rückmeldungen
   willkommen.

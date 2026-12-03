@@ -289,3 +289,8 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - **Démo publique** : https://beta-bridge.simplefin.org/info/developers donne un jeton de démo à chaque chargement
   (3 comptes USD, `conn_id` `CON-SIMPLEFIN-DEMO`, `balance-date` dans le futur). Réponse enregistrée le 03/12/2026
   dans `test/fixtures/simplefin/accounts-demo.json`.
+- **Réclamation sérialisée** : deux enregistrements rapprochés du formulaire ne doivent pas réclamer deux fois (le
+  second aurait un 403 et bloquerait tout) : `configure` passe par une file. Un jeton refusé alors qu'un accès existe
+  ne bloque pas les lectures (`claimProblem`, affiché dans le statut). Si le formulaire revient sans les clés
+  internes, l'accès est réécrit par `setConfig`. Une réclamation ratée pour une raison passagère est retentée au
+  cycle suivant.

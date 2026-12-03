@@ -34,7 +34,7 @@ function failureOf(monitor) {
  */
 export async function readBalances(monitor, fields = {}) {
   await monitor.running;
-  const language = monitor.config.language;
+  const language = monitor.config?.language ?? 'fr';
   if (!monitor.snapshot) {
     // The last reading is enough for a sentence; without one, the reason.
     throw failureOf(monitor) ?? new ActionFailure(render(STATUS, 'unreachable'));

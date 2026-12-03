@@ -131,11 +131,28 @@ export class Monitor {
     this.runCycle();
   }
 
-  /** The Access URL: the one stored, or claimed now from a new setup token. */
-  async configure(config) {
+  /**
+   * The Access URL: the one stored, or claimed now from a new setup token.
+   * Serialized: two saves in a row must not claim the same token twice (the
+   * second claim would be refused, 403).
+   */
+  configure(config) {
+    const run = (this.configuring ?? Promise.resolve()).then(() => this.doConfigure(config));
+    this.configuring = run.catch(() => {});
+    return run;
+  }
+
+  async doConfigure(config) {
     this.config = config;
-    this.accessUrl = config.accessUrl || this.unsavedAccess?.url || null;
+    if (config.accessUrl && config.fingerprint && !this.claimed) {
+      this.claimed = { url: config.accessUrl, fingerprint: config.fingerprint };
+    }
+    this.accessUrl = config.accessUrl || this.claimed?.url || null;
     this.problem = null;
+    this.claimProblem = null;
+    if (config.invalidThreshold) {
+      logger.warn('The low balance threshold is not a number: the trigger is off');
+    }
     if (!config.setupToken) {
       if (!this.accessUrl) {
         this.problem = 'noToken';
@@ -143,34 +160,40 @@ export class Monitor {
       return;
     }
     const fingerprint = tokenFingerprint(config.setupToken);
-    if (fingerprint === config.fingerprint && this.accessUrl) {
-      return; // claimed already
-    }
-    if (this.unsavedAccess?.fingerprint === fingerprint) {
-      return; // claimed, waiting to be stored
-    }
-    const token = readToken(config.setupToken);
-    if (!token) {
-      this.problem = 'badToken';
-      logger.warn('The setup token is not a SimpleFIN setup token');
+    if (fingerprint === this.claimed?.fingerprint) {
+      // Claimed already (stored, or waiting to be stored).
+      this.accessUrl = this.claimed.url;
       return;
     }
-    let accessUrl = token.accessUrl;
-    if (!accessUrl) {
+    const token = readToken(config.setupToken);
+    let accessUrl = token?.accessUrl;
+    let problem = token ? null : 'badToken';
+    if (!token) {
+      logger.warn('The setup token is not a SimpleFIN setup token');
+    } else if (!accessUrl) {
       try {
         accessUrl = await claim(token.claimUrl, this.request);
         logger.info('Setup token claimed');
       } catch (err) {
-        this.problem = problemOf(err);
+        problem = problemOf(err);
         logger.warn(`Claiming the setup token failed: ${err.message}`);
-        return;
       }
+    }
+    if (problem) {
+      if (this.accessUrl) {
+        // The access already in place keeps working; the status tells the problem.
+        this.claimProblem = problem;
+      } else {
+        this.problem = problem;
+      }
+      return;
     }
     this.accessUrl = accessUrl;
     // Another access may show other accounts: the old snapshot goes.
     this.snapshot = null;
     this.signature = null;
     this.discovered = null;
+    this.claimed = { url: accessUrl, fingerprint };
     this.unsavedAccess = { url: accessUrl, fingerprint };
     await this.saveAccess();
   }
@@ -228,6 +251,12 @@ export class Monitor {
     const previous = this.accessUrl;
     const hadProblem = this.problem !== null || this.quotaHit;
     await this.configure(config);
+    if (!newConfig.accessUrl && this.claimed && !this.unsavedAccess) {
+      // The saved form came back without the internal keys: stored again, to
+      // survive a restart (the token cannot be claimed twice).
+      this.unsavedAccess = { ...this.claimed };
+      await this.saveAccess();
+    }
     // The language may have changed: the names of the next devices with it.
     this.discovered = null;
     this.schedule();
@@ -283,7 +312,8 @@ export class Monitor {
   /** The requests of the last 24 hours. */
   recentRequests() {
     const since = this.now() - DAY;
-    this.data.requests = this.data.requests.filter((at) => at > since && at <= this.now());
+    // Entries "in the future" stay: after the clock goes back, they still count.
+    this.data.requests = this.data.requests.filter((at) => at > since);
     return this.data.requests;
   }
 
@@ -337,6 +367,13 @@ export class Monitor {
 
   async cycle() {
     await this.saveAccess();
+    if (!this.accessUrl && this.config?.setupToken && !USER_PROBLEMS.includes(this.problem)) {
+      // The claim failed for a passing reason (network, 5xx): try it again.
+      await this.configure(this.config);
+      if (!this.accessUrl) {
+        this.scheduleRetry();
+      }
+    }
     if (!this.accessUrl || USER_PROBLEMS.includes(this.problem)) {
       await this.updateConnectionStatus();
       return;
@@ -447,11 +484,11 @@ export class Monitor {
 
   /** The problem shown to the user, if any. */
   currentProblem() {
-    return this.problem ?? (this.quotaHit ? 'quota' : null);
+    return this.problem ?? this.claimProblem ?? (this.quotaHit ? 'quota' : null);
   }
 
   async updateConnectionStatus() {
-    const problem = this.problem;
+    const problem = this.problem ?? this.claimProblem ?? null;
     const connected = problem === null && this.lastSuccessAt !== null;
     if (!connected && problem === null) {
       return; // not read yet
@@ -462,7 +499,9 @@ export class Monitor {
       return;
     }
     this.statusMessage = key;
-    await this.gladys.setConnectionStatus(connected, message).catch(() => {});
+    await this.gladys.setConnectionStatus(connected, message).catch(() => {
+      this.statusMessage = undefined; // sent again next time
+    });
   }
 
   // --- Scene triggers -----------------------------------------------------------

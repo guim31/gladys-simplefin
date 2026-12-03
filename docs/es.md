@@ -124,6 +124,7 @@ cuentas comparten una moneda, si no 0) y su moneda.
 - Solo lectura, solo saldos: ni movimientos ni posiciones.
 - Las monedas propias (millas, puntos) se muestran por el final de su dirección, sin conversión; los totales
   son por moneda.
+- El widget muestra 8 cuentas como máximo (los totales las cuentan todas).
 - Los saldos son tan recientes como el Bridge: normalmente una vez al día.
 - Probada con la demo pública de SimpleFIN Bridge, no con una cuenta bancaria real: sus comentarios son
   bienvenidos.
