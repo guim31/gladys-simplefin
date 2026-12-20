@@ -19,7 +19,7 @@ affiliated with SimpleFIN.
 
 ## Requirements
 
-- Gladys Assistant 5.1 or later, with internet access.
+- Gladys Assistant 5.3 or later, with internet access.
 - A [SimpleFIN Bridge](https://beta-bridge.simplefin.org) account (about $1.50 a month) with your banks
   connected, and a setup token created there for Gladys.
 

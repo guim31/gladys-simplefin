@@ -53,8 +53,8 @@ test('identity: name, image, cover, cloud transport, category', () => {
   assert.deepEqual(manifest.categories, ['services']);
 });
 
-test('Gladys 5.1.0 at least: widgets, scene triggers and actions', () => {
-  assert.equal(manifest.gladys_version, '>=5.1.0');
+test('Gladys 5.3.0 at least: widgets, scene triggers and actions (5.1.0), catalog countries (5.3.0)', () => {
+  assert.equal(manifest.gladys_version, '>=5.3.0');
 });
 
 test('every manifest action, scene action and widget has its handler, and vice versa', () => {
@@ -184,4 +184,19 @@ test('the catalog description holds 10 to 100 characters per language', () => {
   for (const [lang, text] of Object.entries(manifest.description)) {
     assert.ok(text.length >= 10 && text.length <= 100, `description.${lang}: ${text.length}`);
   }
+});
+
+test('declaring catalog countries requires Gladys >= 5.3.0', () => {
+  // the United States and Canada: the catalog of an instance located elsewhere
+  // hides the integration from its browse views (the search still finds it).
+  // Older cores reject the field as unknown, hence the minimum version.
+  assert.deepEqual(manifest.countries, ['US', 'CA']);
+  for (const code of manifest.countries) {
+    assert.match(code, /^[A-Z]{2}$/);
+  }
+  const [major, minor] = manifest.gladys_version
+    .match(/>=\s*(\d+)\.(\d+)\.\d+/)
+    .slice(1)
+    .map(Number);
+  assert.ok(major > 5 || (major === 5 && minor >= 3), `got "${manifest.gladys_version}"`);
 });

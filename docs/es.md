@@ -19,7 +19,7 @@ credenciales bancarias (se quedan en SimpleFIN Bridge). Sin afiliación con Simp
 
 ## Requisitos
 
-- Gladys Assistant 5.1 o posterior, con acceso a internet (SimpleFIN Bridge es un servicio en línea).
+- Gladys Assistant 5.3 o posterior, con acceso a internet (SimpleFIN Bridge es un servicio en línea).
 - Una cuenta en [SimpleFIN Bridge](https://beta-bridge.simplefin.org) con al menos un banco conectado.
 
 ## Configuración
