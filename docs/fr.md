@@ -21,7 +21,7 @@ SimpleFIN.
 
 ## Prérequis
 
-- Gladys Assistant 5.1 ou plus récent, avec un accès à internet (SimpleFIN Bridge est un service en ligne).
+- Gladys Assistant 5.3 ou plus récent, avec un accès à internet (SimpleFIN Bridge est un service en ligne).
 - Un compte sur [SimpleFIN Bridge](https://beta-bridge.simplefin.org) avec au moins une banque connectée.
 
 ## Configuration

@@ -19,7 +19,7 @@ your bank credentials (they stay with SimpleFIN Bridge). Not affiliated with Sim
 
 ## Requirements
 
-- Gladys Assistant 5.1 or later, with internet access (SimpleFIN Bridge is a cloud service).
+- Gladys Assistant 5.3 or later, with internet access (SimpleFIN Bridge is a cloud service).
 - An account on [SimpleFIN Bridge](https://beta-bridge.simplefin.org) with at least one bank connected.
 
 ## Configuration

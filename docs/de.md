@@ -20,7 +20,7 @@ Bankzugangsdaten (sie bleiben bei SimpleFIN Bridge). Nicht mit SimpleFIN verbund
 
 ## Voraussetzungen
 
-- Gladys Assistant 5.1 oder neuer, mit Internetzugang (SimpleFIN Bridge ist ein Online-Dienst).
+- Gladys Assistant 5.3 oder neuer, mit Internetzugang (SimpleFIN Bridge ist ein Online-Dienst).
 - Ein Konto bei [SimpleFIN Bridge](https://beta-bridge.simplefin.org) mit mindestens einer verbundenen Bank.
 
 ## Konfiguration
